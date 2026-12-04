@@ -1,0 +1,28 @@
+CONTROL DE REPORTES DE DISCIPLINA — VERSIÓN PARA ALOJAMIENTO
+CEMSAD 50 UNIÓN DE JUÁREZ
+
+Esta carpeta contiene la versión para alojarse en un servidor con Python y PostgreSQL. Conserva el registro, listas, consultas, suspensiones, calendarios, respaldos y los mismos formatos de impresión de la versión web actual.
+
+ANTES DE PUBLICAR
+- Se necesita un servicio de aplicación Python y una base PostgreSQL persistente, accesibles por internet.
+- El servicio debe proporcionar HTTPS y conservar la base entre reinicios. No uses un alojamiento de sitio estático ni una base de prueba que caduque.
+- Configura las variables indicadas en .env.example en el panel del proveedor. No publiques ese archivo ni compartas contraseñas.
+- ADMIN_USERNAME y ADMIN_PASSWORD crean la cuenta administradora inicial la primera vez. Usa una contraseña única de 12 caracteres o más. Cambia o elimina las credenciales temporales después del primer inicio.
+- SECRET_KEY debe ser un valor aleatorio secreto de al menos 32 caracteres. DATABASE_URL debe ser la dirección privada de PostgreSQL.
+- Comando de instalación: pip install -r requirements.txt
+- Comando de inicio: gunicorn wsgi:app --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
+- El servidor inicia la base y crea la cuenta administradora. Mantén habilitado HTTPS en el dominio.
+
+CUENTAS
+1. Ingresa con ADMIN_USERNAME y ADMIN_PASSWORD.
+2. Abre “Administrar cuentas” para crear usuarios o administradores, desactivar cuentas y restablecer contraseñas.
+3. Comparte las credenciales de cada usuario en privado. No compartas la cuenta administradora.
+4. Cada reporte nuevo muestra en la tabla “Registrado por” como dato de seguimiento. No se añade a los formatos impresos.
+
+DATOS EXISTENTES
+Antes de cambiar de la versión actual, descarga “Respaldo completo”. Tras iniciar sesión en la versión alojada, usa “Restaurar respaldo” para cargar ese archivo. La restauración reemplaza el contenido existente en la base.
+
+RESPALDOS Y PRIVACIDAD
+- Descarga “Respaldo completo” periódicamente y conserva una copia segura separada del servidor. Esta app guarda los datos en PostgreSQL, pero la política de respaldo del proveedor también debe configurarse por separado.
+- Son registros de alumnos. Limita las cuentas a personal autorizado y confirma con la dirección/autoridad escolar qué proveedor y política de conservación deben usar.
+- La versión de escritorio/local sigue disponible por separado; esta carpeta no cambia sus archivos.
