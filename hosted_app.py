@@ -33,6 +33,8 @@ def check_password(password, stored):
 
 def init_db():
     with db() as con:
+        # Serialize schema setup when Gunicorn imports this module in parallel workers.
+        con.execute("SELECT pg_advisory_xact_lock(504950001)")
         con.execute("CREATE TABLE IF NOT EXISTS app_state (id smallint PRIMARY KEY DEFAULT 1 CHECK (id=1), payload jsonb NOT NULL)")
         con.execute("CREATE TABLE IF NOT EXISTS app_users (id bigserial PRIMARY KEY, username text UNIQUE NOT NULL, password_hash text NOT NULL, role text NOT NULL CHECK(role IN ('admin','usuario')), active boolean NOT NULL DEFAULT true, created_at timestamptz NOT NULL DEFAULT now())")
         con.execute("INSERT INTO app_state(id,payload) VALUES(1,%s) ON CONFLICT(id) DO NOTHING", (json.dumps(DEFAULT, ensure_ascii=False),))
