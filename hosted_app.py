@@ -101,7 +101,7 @@ def logout(): session.clear(); return jsonify(ok=True)
 def state(): return jsonify(read_state())
 
 @app.get("/api/backup")
-@require_login
+@require_admin
 def backup(): return app.response_class(json.dumps(read_state(),ensure_ascii=False,indent=2),mimetype="application/json",headers={"Content-Disposition":"attachment; filename=Respaldo_Control_Disciplina.json","Cache-Control":"no-store"})
 
 @app.post("/api/import-excel")
@@ -195,6 +195,7 @@ def mutate(route):
     try:
         state=read_state(); reports=state.setdefault("Reports",[])
         if route=="catalog":
+            if session.get("role")!="admin": return jsonify(error="Solo administración puede modificar grupos y listas."),403
             c=d.get("Catalog",d)
             if not isinstance(c.get("Groups",[]),list): raise ValueError("Revisa la lista de grupos.")
             state["Catalog"]=c
@@ -218,6 +219,7 @@ def mutate(route):
             folio=int(d.get("folio",0)); before=len(reports); state["Reports"]=[r for r in reports if int(r.get("Folio",0))!=folio]
             if before==len(state["Reports"]):raise ValueError("No se encontró ese reporte.")
         elif route=="restore":
+            if session.get("role")!="admin": return jsonify(error="Solo administración puede restaurar respaldos."),403
             b=d.get("backup",{})
             if "Reports" not in b or "Catalog" not in b:raise ValueError("El respaldo no contiene reportes y listas.")
             state=b
