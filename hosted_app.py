@@ -1,4 +1,4 @@
-import os, json, hmac, secrets, hashlib, base64
+import os, json, hmac, secrets, hashlib, base64, csv, io, unicodedata
 from datetime import datetime
 from pathlib import Path
 from functools import wraps
@@ -103,6 +103,59 @@ def state(): return jsonify(read_state())
 @app.get("/api/backup")
 @require_login
 def backup(): return app.response_class(json.dumps(read_state(),ensure_ascii=False,indent=2),mimetype="application/json",headers={"Content-Disposition":"attachment; filename=Respaldo_Control_Disciplina.json","Cache-Control":"no-store"})
+
+@app.post("/api/import-excel")
+@require_login
+def import_excel():
+    upload=request.files.get("file")
+    if not upload or not upload.filename: return jsonify(error="Selecciona un archivo Excel o CSV."),400
+    suffix=Path(upload.filename).suffix.lower()
+    try:
+        if suffix==".xlsx":
+            from openpyxl import load_workbook
+            book=load_workbook(upload.stream,read_only=True,data_only=True)
+            sheet=book.active
+            rows=list(sheet.iter_rows(values_only=True))
+            book.close()
+        elif suffix==".csv":
+            raw=upload.read().decode("utf-8-sig")
+            try: dialect=csv.Sniffer().sniff(raw[:4096],delimiters=",;\t")
+            except csv.Error: dialect=csv.excel
+            rows=list(csv.reader(io.StringIO(raw),dialect))
+        else: return jsonify(error="Elige un archivo .xlsx o .csv."),400
+        rows=[list(r) for r in rows if any(v is not None and str(v).strip() for v in r)]
+        if not rows: return jsonify(error="El archivo no contiene filas con datos."),400
+        norm=lambda v:"".join(ch for ch in unicodedata.normalize("NFD",str(v or "").strip().lower()) if unicodedata.category(ch)!="Mn")
+        headers=[norm(v) for v in rows[0]]
+        pairs=[]
+        if "grupo" in headers and "alumno" in headers:
+            gi,si=headers.index("grupo"),headers.index("alumno")
+            for row in rows[1:]:
+                group=str(row[gi] or "").strip() if gi<len(row) else ""
+                student=str(row[si] or "").strip() if si<len(row) else ""
+                if group and student:pairs.append((group,student))
+        else:
+            for col,head in enumerate(rows[0]):
+                group=str(head or "").strip()
+                if not group:continue
+                for row in rows[1:]:
+                    student=str(row[col] or "").strip() if col<len(row) else ""
+                    if student:pairs.append((group,student))
+        if not pairs:return jsonify(error="No encontré alumnos. Usa dos columnas con encabezados Grupo y Alumno, o pon cada grupo como encabezado de columna y sus alumnos debajo."),400
+        state=read_state(); catalog=state.setdefault("Catalog",{}); groups=catalog.setdefault("Groups",[])
+        existing={norm(g.get("Name")):g for g in groups if isinstance(g,dict) and g.get("Name")}
+        new_groups=new_students=0
+        for group,student in pairs:
+            key=norm(group)
+            if key not in existing:
+                obj={"Name":group,"Students":[]};groups.append(obj);existing[key]=obj;new_groups+=1
+            target=existing[key];target.setdefault("Students",[])
+            if norm(student) not in {norm(x) for x in target["Students"]}:
+                target["Students"].append(student);new_students+=1
+        write_state(state)
+        return jsonify(ok=True,groups=new_groups,students=new_students,totalPairs=len(pairs))
+    except Exception as e:
+        return jsonify(error="No se pudo leer el archivo. Verifica que sea un Excel .xlsx válido o un CSV guardado en UTF-8. Detalle: "+str(e)),400
 
 @app.get("/api/users")
 @require_admin
