@@ -93,7 +93,12 @@ $('refreshUsers').onclick=()=>refreshUsers().catch(e=>$('userMessage').textConte
 async function toggleUser(id,active){try{await accountAction({action:active?'activate':'deactivate',id});await refreshUsers()}catch(e){$('userMessage').textContent=e.message}}
 async function resetUserPassword(id){let pw=prompt(`Escribe la nueva contraseña para la cuenta seleccionada (mínimo 12 caracteres):`);if(pw===null)return;try{await accountAction({action:'password',id,password:pw});$('userMessage').textContent=`Contraseña actualizada.`}catch(e){$('userMessage').textContent=e.message}}
 window.addEventListener('load',()=>hostLoad().catch(()=>{}));
+</script><script>
+$('changeGroup').onclick=async()=>{let old=$('adminGroup').value,g=groupObj(old);if(!g){toast('Selecciona un grupo para editar.');return}let n=$('renameGroup').value.trim()||prompt('Escribe el nuevo nombre del grupo:',old);if(n===null)return;n=n.trim();if(!n)return;if(n===old){$('renameGroup').value='';return}g.Name=n;pendingRenames.push({kind:'group',old,new:n});state.Reports.forEach(r=>{if(r.Grupo===old)r.Grupo=n});$('renameGroup').value='';render();await saveCatalog()};
+$('changeStudent').onclick=async()=>{let g=groupObj($('adminGroup').value),old=$('adminStudents').value;if(!g||!old){toast('Selecciona un grupo y un alumno para editar.');return}let n=$('renameStudent').value.trim()||prompt('Escribe el nuevo nombre del alumno:',old);if(n===null)return;n=n.trim();if(!n)return;if(n===old){$('renameStudent').value='';return}g.Students=g.Students.map(s=>s===old?n:s);pendingRenames.push({kind:'student',old,new:n,group:g.Name});state.Reports.forEach(r=>{if(r.Grupo===g.Name&&r.Alumno===old)r.Alumno=n});$('renameStudent').value='';renderStudentsAdmin();await saveCatalog()};
+editList=async function(prop,list,id){let el=$(list),old=el.value;if(!old){toast('Selecciona un elemento para editar.');return}let v=$(id).value.trim()||prompt('Escribe el nuevo nombre:',old);if(v===null)return;v=v.trim();if(!v)return;if(v===old){$(id).value='';return}state.Catalog[prop]=state.Catalog[prop].map(x=>x===old?v:x);$(id).value='';await saveCatalog()};
 </script></body></html>
+
 
 
 
